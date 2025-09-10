@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Pink Kitty HLS Player</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" type="image/x-icon" href="/assets/favicon.ico">
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.1/dist/hls.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Comic Sans MS", "Comic Sans", cursive, system-ui, -apple-system;
+      background: linear-gradient(135deg, #ffc0cb, #ffb6c1);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      align-items: center;
+    }
+    .player-wrap {
+      max-width: 1200px;
+      width: 90%;
+      margin: 40px auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    video {
+      width: 100%;
+      max-height: 70vh;
+      background: #ffe4e1;
+      border-radius: 20px;
+      box-shadow: 0 12px 25px rgba(255, 192, 203, 0.5);
+      border: 4px solid #ff69b4;
+    }
+    .meta {
+      margin-top: 15px;
+      text-align: center;
+      font-size: 1.1rem;
+      color: #800080;
+      font-weight: bold;
+    }
+    .quality-buttons {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+    .quality-buttons button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 12px;
+      background: #ff69b4;
+      color: #fff;
+      cursor: pointer;
+      font-weight: bold;
+      font-family: "Comic Sans MS", cursive;
+      box-shadow: 0 4px 8px rgba(255, 182, 193, 0.4);
+      transition: all 0.2s ease;
+    }
+    .quality-buttons button:hover {
+      background: #ff85c1;
+      transform: translateY(-2px);
+    }
+    .quality-buttons button.active {
+      background: #ff1493;
+      box-shadow: 0 6px 12px rgba(255, 105, 180, 0.6);
+    }
+    h1 {
+      margin-bottom: 20px;
+      text-align: center;
+      font-size: 2.5rem;
+      color: #ff69b4;
+      text-shadow: 1px 1px 3px #ffb6c1;
+    }
+    .back-button {
+      position: fixed;
+      bottom: 20px; /* distance from bottom */
+      right: 20px;
+      /* left: 50%;
+      transform: translateX(-50%); */
+      padding: 12px 24px;
+      border-radius: 16px;
+      border: none;
+      background-color: #ff1493;
+      color: #fff;
+      font-family: "Comic Sans MS", cursive;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 6px 12px rgba(255,105,180,0.5);
+      transition: all 0.2s ease;
+      z-index: 999;
+    }
+
+    .back-button:hover {
+      background-color: #ff69b4;
+      /* transform: translate(-50%, -2px); */
+      transform: translate(-20px, -2px);
+    }
+  </style>
+</head>
+<body>
+  <div class="player-wrap">
+    <h1>Pink Kitty Player <img src="/assets/logo.png" alt="Logo" style="height: 1.5em; vertical-align: middle;"></h1>
+    <video id="video" controls crossorigin="anonymous"></video>
+    <div class="meta" id="meta">Loading...</div>
+    <div class="quality-buttons" id="qualityButtons"></div>
+
+
+    <button class="back-button" onclick="window.location.href='/'">
+      <img src="/assets/logo.png" alt="Pink Kitty Logo" style="height: 1.5em; vertical-align: middle;">
+       Back to Home
+      </button>
+  </div>
+
+  <script>
+    function getVideoId() {
+      const qp = new URLSearchParams(window.location.search).get('video_id');
+      if (qp) return qp;
+      const parts = window.location.pathname.split('/').filter(Boolean);
+      if (parts.length >= 2 && parts[parts.length - 2] === 'player') {
+        return parts[parts.length - 1];
+      }
+      return '';
+    }
+
+    const videoId = getVideoId();
+    const video = document.getElementById('video');
+    const meta = document.getElementById('meta');
+    const qualityButtonsContainer = document.getElementById('qualityButtons');
+
+    if (!videoId) {
+      meta.textContent = 'No video id provided. Use ?video_id=<id> or open /player/<id>';
+    } else {
+      const hlsUrl = `/hls/${encodeURIComponent(videoId)}/master.m3u8`;
+      meta.textContent = `Playing video id: ${videoId}`;
+
+      if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = hlsUrl;
+        video.addEventListener('loadedmetadata', () => video.play().catch(()=>{}));
+      } else if (Hls.isSupported()) {
+        const hls = new Hls();
+        hls.loadSource(hlsUrl);
+        hls.attachMedia(video);
+
+        hls.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
+          video.play().catch(()=>{});
+
+          qualityButtonsContainer.innerHTML = '';
+          hls.levels.forEach((lv, idx) => {
+            const btn = document.createElement('button');
+            btn.textContent = lv.height ? `${lv.height}p` : `Level ${idx}`;
+            btn.onclick = () => {
+              hls.currentLevel = idx;
+              document.querySelectorAll('.quality-buttons button').forEach(b => b.classList.remove('active'));
+              btn.classList.add('active');
+            };
+            qualityButtonsContainer.appendChild(btn);
+          });
+
+          const autoBtn = document.createElement('button');
+          autoBtn.textContent = 'Auto';
+          autoBtn.onclick = () => {
+            hls.currentLevel = -1;
+            document.querySelectorAll('.quality-buttons button').forEach(b => b.classList.remove('active'));
+            autoBtn.classList.add('active');
+          };
+          qualityButtonsContainer.appendChild(autoBtn);
+
+          autoBtn.classList.add('active');
+        });
+      } else {
+        meta.textContent = 'This browser cannot play HLS. Use Safari or a modern browser with hls.js.';
+      }
+    }
+  </script>
+</body>
+</html>

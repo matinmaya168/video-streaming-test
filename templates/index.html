@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Pink Kitty Upload Video</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" type="image/x-icon" href="/assets/favicon.ico">
+  <style>
+    body {
+      margin: 0;
+      font-family: "Comic Sans MS", "Comic Sans", cursive, system-ui, -apple-system;
+      background: linear-gradient(135deg, #ffc0cb, #ffb6c1);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+    h1, h2 {
+      text-align: center;
+      margin-bottom: 20px;
+      color: #ff1493;
+      text-shadow: 1px 1px 3px #ff85c1;
+    }
+    form {
+      background: #ffe4e1;
+      padding: 20px;
+      border-radius: 20px;
+      box-shadow: 0 8px 20px rgba(255,182,193,0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 15px;
+      width: 100%;
+      max-width: 500px;
+    }
+    input[type="file"] {
+      display: block;
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid #ff69b4;
+      background: #fff0f5;
+      color: #800080;
+      font-weight: bold;
+    }
+    button {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 12px;
+      background-color: #ff69b4;
+      color: #fff;
+      font-weight: bold;
+      font-family: "Comic Sans MS", cursive;
+      cursor: pointer;
+      box-shadow: 0 4px 8px rgba(255,182,193,0.4);
+      transition: all 0.2s ease;
+    }
+    button:hover {
+      background-color: #ff85c1;
+      transform: translateY(-2px);
+    }
+    .hint {
+      margin-top: 10px;
+      text-align: center;
+      color: #800080;
+      font-weight: bold;
+    }
+    hr {
+      margin: 40px 0;
+      border: 1px solid #ff69b4;
+      width: 80%;
+    }
+    #videoIdInput {
+      width: 100%;
+      max-width: 380px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid #ff69b4;
+      background: #fff0f5;
+      color: #800080;
+      font-weight: bold;
+    }
+    #openBtn {
+      background-color: #ff1493;
+    }
+    #openBtn:hover {
+      background-color: #ff69b4;
+    }
+    .manual-player {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      max-width: 500px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Pink Kitty Upload <img src="/assets/logo.png" alt="Pink Kitty Logo" style="height: 1.5em; vertical-align: middle;"></h1>
+
+  <form id="uploadForm" action="/upload" method="post" enctype="multipart/form-data">
+    <input type="file" name="video" accept="video/*" required />
+    <button type="submit">Upload & Generate HLS</button>
+  </form>
+
+  <div id="result" class="hint">
+    After upload completes, you'll be redirected to the player page.
+  </div>
+
+  <!-- Chunked upload form -->
+  <form id="chunkUploadForm" style="margin-top:20px; background: #ffe4e1;">
+    <input type="file" id="chunkVideo" accept="video/*" required />
+    <button type="button" id="chunkUploadBtn">Upload by Chunk</button>
+  </form>
+  <div id="chunkResult" class="hint"></div>
+
+  <hr />
+
+  <h2>Open Player Manually</h2>
+  <div class="manual-player">
+    <input id="videoIdInput" placeholder="Paste video id (folder name)" />
+    <button id="openBtn">Open Player</button>
+  </div>
+
+  <hr />
+
+  <h2>Available Videos</h2>
+  <div id="videoList" class="video-list"></div>
+
+  <style>
+    .video-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      justify-content: center;
+      width: 100%;
+      max-width: 800px;
+      margin-top: 20px;
+    }
+
+    .video-card {
+      background: #ffe4e1;
+      border: 2px solid #ff69b4;
+      border-radius: 16px;
+      padding: 12px;
+      width: 180px;
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(255,182,193,0.5);
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .video-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 16px rgba(255,105,180,0.6);
+    }
+
+    .video-card p {
+      font-weight: bold;
+      color: #800080;
+      margin: 8px 0 0;
+      font-size: 14px;
+    }
+  </style>
+
+  <script>
+    const form = document.getElementById('uploadForm');
+    const result = document.getElementById('result');
+    const openBtn = document.getElementById('openBtn');
+
+    form.addEventListener('submit', () => {
+      result.textContent = 'Uploading... ffmpeg will run on the server to generate HLS (may take a while).';
+    });
+
+    openBtn.addEventListener('click', () => {
+      const id = document.getElementById('videoIdInput').value.trim();
+      if (!id) return alert('Paste a video id first.');
+      window.location.href = `/player/${encodeURIComponent(id)}`;
+    });
+
+    async function loadVideoList() {
+      const listContainer = document.getElementById('videoList');
+      listContainer.innerHTML = 'Loading videos...';
+      try {
+        const res = await fetch('/videos');
+        const videos = await res.json();
+        if (!videos.length) {
+          listContainer.innerHTML = '<p>No videos available.</p>';
+          return;
+        }
+
+        listContainer.innerHTML = '';
+        videos.forEach(video => {
+          const card = document.createElement('div');
+          card.className = 'video-card';
+          card.onclick = () => window.location.href = `/player/${encodeURIComponent(video.video_id)}`;
+          // Trim the title to a max of 15 characters with ellipsis if needed
+          let displayTitle = video.video_id;
+          if (displayTitle.length > 15) {
+            displayTitle = displayTitle.slice(0, 15) + '...';
+          }
+          card.innerHTML = `
+            <p title="${video.video_id}">${displayTitle}</p>
+          `;
+          listContainer.appendChild(card);
+        });
+      } catch (err) {
+        listContainer.innerHTML = '<p>Error loading videos.</p>';
+        console.error(err);
+      }
+    }
+
+    loadVideoList();
+
+    // Chunked upload logic
+    const chunkInput = document.getElementById('chunkVideo');
+    const chunkBtn = document.getElementById('chunkUploadBtn');
+    const chunkResult = document.getElementById('chunkResult');
+    const CHUNK_SIZE = 2 * 1024 * 1024; // 2MB
+
+    chunkBtn?.addEventListener('click', async () => {
+      const file = chunkInput.files && chunkInput.files[0];
+      if (!file) {
+        chunkResult.textContent = 'Please select a video file first.';
+        return;
+      }
+      // Generate a random video_id (could use timestamp + random)
+      const video_id = 'vid_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      const total_chunks = Math.ceil(file.size / CHUNK_SIZE);
+      chunkResult.textContent = `Uploading 0/${total_chunks} chunks...`;
+      let success = true;
+      for (let i = 0; i < total_chunks; i++) {
+        const start = i * CHUNK_SIZE;
+        const end = Math.min(start + CHUNK_SIZE, file.size);
+        const chunk = file.slice(start, end);
+        const formData = new FormData();
+        formData.append('video_id', video_id);
+        formData.append('chunk_index', i);
+        formData.append('total_chunks', total_chunks);
+        formData.append('chunk', chunk, file.name);
+        try {
+          const resp = await fetch('/upload_chunk', {
+            method: 'POST',
+            body: formData
+          });
+          if (!resp.ok) {
+            success = false;
+            chunkResult.textContent = `Error uploading chunk ${i + 1}/${total_chunks}`;
+            break;
+          }
+        } catch (err) {
+          success = false;
+          chunkResult.textContent = `Error uploading chunk ${i + 1}/${total_chunks}`;
+          break;
+        }
+        chunkResult.textContent = `Uploading ${i + 1}/${total_chunks} chunks...`;
+      }
+      if (success) {
+        chunkResult.textContent = 'Upload complete! Redirecting to player...';
+        setTimeout(() => {
+          window.location.href = `/player/${encodeURIComponent(video_id)}`;
+        }, 1000);
+      }
+    });
+  </script>
+</body>
+</html>
